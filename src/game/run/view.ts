@@ -73,7 +73,10 @@ export class VoyageView {
     if (this.viewingMap && run?.pending && isEncounterSpace(activeNode(run).type)) controls.prepend(button("Resume visit →", () => { this.viewingMap = false; this.preview = run.region; this.render(); }));
     top.append(title, controls); this.root.append(top);
     if(run&&run.status!=='active'){
-      const recap=runRecapView(run,()=>this.newRunDialog());this.root.append(recap);recap.querySelector('h2')?.focus({preventScroll:true});window.scrollTo({top:0});return;
+      const recap=runRecapView(run,()=>this.newRunDialog());this.root.append(recap);
+      const art = recap.querySelector<HTMLElement>(".run-finale-art")!;
+      art.scrollLeft = (art.scrollWidth - art.clientWidth) / 2;
+      recap.querySelector('h2')?.focus({preventScroll:true});window.scrollTo({top:0});return;
     }
     if (run?.colossalReward!==undefined) {
       const panel=element('section','encounter-content'),boss=COLOSSALS[run.colossalReward];
@@ -260,6 +263,7 @@ export class VoyageView {
     screen.append(nav, artFrame, panel); this.root.append(screen);
     const draw = () => { art.width = Math.max(640, Math.floor(artFrame.clientWidth)); art.height = 256; if(node.type==='boss')drawColossalArt(art,REGIONS[run.region].id,run.seed);else drawEncounterArt(art, node.type, REGIONS[run.region].id, run.seed); };
     draw(); this.observer = new ResizeObserver(draw); this.observer.observe(artFrame);
+    artFrame.scrollLeft = (art.width - artFrame.clientWidth) / 2;
     heading.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }

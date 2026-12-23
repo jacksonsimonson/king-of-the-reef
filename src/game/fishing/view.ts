@@ -67,7 +67,16 @@ export class FishingSession {
     this.dialog.addEventListener("focusout", () => { this.keys.clear(); this.pointerHeld = false; }, options);
     document.addEventListener("visibilitychange", () => { if (document.hidden) this.pause(); }, options);
     this.dialog.addEventListener("cancel", (event) => { event.preventDefault(); if (this.phase === "caught") this.close(); else this.pause(); }, options);
-    this.dialog.showModal(); this.updateStatus(); this.draw();
+    this.dialog.showModal();
+    // Repaint the lane in local pixels. Fish position and catch physics stay normalized.
+    const fitLane = () => {
+      this.canvas.width = Math.min(672, Math.max(224, stage.clientWidth));
+      this.draw();
+    };
+    const observer = new ResizeObserver(fitLane);
+    observer.observe(stage);
+    this.controller.signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+    this.updateStatus(); fitLane();
     if (resumed) this.action.focus(); else this.resume();
   }
   destroy(): void {
@@ -114,12 +123,13 @@ export class FishingSession {
   }
   private draw(): void {
     const ctx = this.canvas.getContext("2d")!;
-    ctx.imageSmoothingEnabled = false; ctx.drawImage(this.scenery, 0, 0);
-    ctx.fillStyle = "#061f2de6"; ctx.fillRect(16, 32, 640, 256);
-    const x = 40, y = 104, width = 592, height = 88;
+    const center = Math.floor(this.canvas.width / 2);
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(this.scenery, center - 336, 0);
+    ctx.fillStyle = "#061f2de6"; ctx.fillRect(16, 32, this.canvas.width - 32, 256);
+    const x = 40, y = 104, width = this.canvas.width - 80, height = 88;
     ctx.fillStyle = "#98b9ae"; ctx.fillRect(x - 4, y - 4, width + 8, height + 8);
     ctx.fillStyle = "#061d2c"; ctx.fillRect(x, y, width, height);
-    for (let i = 1; i < 8; i++) { ctx.fillStyle = "#163a4c"; ctx.fillRect(x + i * 74, y, 2, height); }
+    for (let i = 1; i < 8; i++) { ctx.fillStyle = "#163a4c"; ctx.fillRect(x + Math.round(i * width / 8), y, 2, height); }
     const zoneX = x + Math.round((this.model.zone - ZONE_WIDTH / 2) * width);
     const zoneWidth = Math.round(ZONE_WIDTH * width);
     ctx.fillStyle = this.model.contained ? "#73ddae" : "#609ca7"; ctx.fillRect(zoneX, y + 4, zoneWidth, height - 8);
@@ -132,10 +142,10 @@ export class FishingSession {
     ctx.fillStyle = "#355565"; ctx.fillRect(x, 232, width, 16);
     ctx.fillStyle = "#eed49b"; ctx.fillRect(x, 232, Math.round(width * this.model.progress), 16);
     ctx.font = '16px "Reef Pixel"'; ctx.textAlign = "center";
-    ctx.fillText("CATCH " + Math.round(this.model.progress * 100) + "% · " + Math.max(0, Math.ceil(60 - this.model.elapsed)) + "s", 336, 276);
+    ctx.fillText("CATCH " + Math.round(this.model.progress * 100) + "% · " + Math.max(0, Math.ceil(60 - this.model.elapsed)) + "s", center, 276);
     if (this.phase !== "playing") {
-      ctx.fillStyle = "#061d2cee"; ctx.fillRect(240, 112, 192, 72);
-      ctx.fillStyle = "#eed49b"; ctx.fillText(this.phase === "paused" ? "PAUSED" : "CAUGHT!", 336, 156);
+      ctx.fillStyle = "#061d2cee"; ctx.fillRect(center - 96, 112, 192, 72);
+      ctx.fillStyle = "#eed49b"; ctx.fillText(this.phase === "paused" ? "PAUSED" : "CAUGHT!", center, 156);
     }
   }
 }

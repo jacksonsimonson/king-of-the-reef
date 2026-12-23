@@ -14,16 +14,16 @@ const GALLERY_CARDS = STARTERS;
 const CARD_SIZE = 144;
 const COLUMN_GAP = 24;
 const ROW_GAP = 128;
-const COLUMNS = 8;
+const columnsFor = (width: number) => Math.min(10, Math.floor((width - 24) / (CARD_SIZE + COLUMN_GAP)));
 const CARD_STEP = CARD_SIZE + ROW_GAP;
 const START_Y = 136;
 const SECTION_HEADING_HEIGHT = 72;
 const FOOTER_HEIGHT = 310;
-function galleryHeight(cards: readonly Omit<FishCard, "owner" | "condition">[]): number {
-  return START_Y + catalogSections(cards).reduce((height, section) => height + SECTION_HEADING_HEIGHT + Math.ceil(section.cards.length / COLUMNS) * CARD_STEP, 0) + FOOTER_HEIGHT;
+export function galleryHeight(width: number): number {
+  const columns = columnsFor(width);
+  return START_Y + catalogSections(GALLERY_CARDS).reduce((height, section) =>
+    height + SECTION_HEADING_HEIGHT + Math.ceil(section.cards.length / columns) * CARD_STEP, 0) + FOOTER_HEIGHT;
 }
-export const GALLERY_HEIGHT = galleryHeight(GALLERY_CARDS);
-export const ROSTER_HEIGHT = galleryHeight(STARTERS);
 const EFFECTS: Array<{ effect: EdgeEffect; label: string }> = [
   { effect: "standard", label: "STANDARD" },
   { effect: "double", label: "DOUBLE" },
@@ -88,32 +88,35 @@ export class GalleryScene extends Phaser.Scene {
     this.add.text(32, 62, rosterMode
       ? `${enabled.size}/${STARTERS.length} enabled`
       : `${GALLERY_CARDS.length} creatures`, this.textStyle(15, "#b8ffd0"));
-    const detail = this.add.text(32, (rosterMode ? ROSTER_HEIGHT : GALLERY_HEIGHT) - 92, rosterMode
-      ? ""
-      : "", this.textStyle(16, "#b8d7dc")).setWordWrapWidth(this.scale.width - 64);
+    const columns = columnsFor(this.scale.width);
+    const detail = document.createElement("div");
+    detail.className = "gallery-detail";
+    this.game.canvas.parentElement?.after(detail);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => detail.remove());
+    const describe = (text: string) => { detail.textContent = text; };
 
     let sectionY = START_Y;
     for (const section of catalogSections(definitions)) {
       this.add.text(32, sectionY, section.environment.name, this.textStyle(20, "#39ff14", true));
-      this.add.text(32, sectionY + 30, section.environment.description, this.textStyle(12, "#b8d7dc"));
+      this.add.text(32, sectionY + 30, section.environment.description, this.textStyle(12, "#b8d7dc")).setWordWrapWidth(this.scale.width - 64);
       sectionY += SECTION_HEADING_HEIGHT;
       section.cards.forEach((definition, index) => {
-        const row = Math.floor(index / COLUMNS);
-        const rowStart = row * COLUMNS;
-        const rowCards = Math.min(COLUMNS, section.cards.length - rowStart);
+        const row = Math.floor(index / columns);
+        const rowStart = row * columns;
+        const rowCards = Math.min(columns, section.cards.length - rowStart);
         const rowWidth = rowCards * CARD_SIZE + (rowCards - 1) * COLUMN_GAP;
         const startX = Math.floor((this.scale.width - rowWidth) / 2) + CARD_SIZE / 2;
-        const column = index % COLUMNS;
+        const column = index % columns;
         const x = startX + column * (CARD_SIZE + COLUMN_GAP);
         const y = sectionY + CARD_SIZE / 2 + row * CARD_STEP;
         const fish: FishCard = { ...definition, id: `gallery-${definition.id}`, owner: "player", condition: "healthy" };
         const card = drawFishCard({ scene: this, container: cards, fish, x, y, size: CARD_SIZE });
-        card.setInteractive().on("pointerover", () => detail.setText(rosterMode
+        card.setInteractive({useHandCursor: rosterMode}).on("pointerover", () => describe(rosterMode
           ? `${fish.name}: ${enabled.has(fish.texture) ? "Enabled" : "Disabled"}. ${cardDescription(fish)}`
           : cardDescription(fish)));
         if (rosterMode) card.on("pointerdown", () => {
           const result = toggleFish(fish.texture, REGIONS.map((region) => region.pool));
-          if (!result.changed) { detail.setText(result.reason ?? "Roster unchanged."); return; }
+          if (!result.changed) { describe(result.reason ?? "Roster unchanged."); return; }
           this.scene.restart();
         });
         if (rosterMode && !enabled.has(fish.texture)) card.setAlpha(0.3);
@@ -122,11 +125,11 @@ export class GalleryScene extends Phaser.Scene {
         this.add.text(x, y + CARD_SIZE / 2 + 88, rosterMode ? (enabled.has(fish.texture) ? "ENABLED" : "DISABLED") : reefRarity(fish.texture) ?? oceanRarity(fish.texture) ?? "Other Waters",
           this.textStyle(8, rosterMode ? (enabled.has(fish.texture) ? "#b8ffd0" : "#ff8b8b") : "#b8d7dc")).setOrigin(0.5, 0);
       });
-      sectionY += Math.ceil(section.cards.length / COLUMNS) * CARD_STEP;
+      sectionY += Math.ceil(section.cards.length / columns) * CARD_STEP;
     }
 
     if (rosterMode) return;
-    const legendY = GALLERY_HEIGHT - 260;
+    const legendY = this.scale.height - 260;
     const itemWidth = 140;
     const legendColumns = Math.max(1, Math.floor((this.scale.width - 64) / itemWidth));
     const legendWidth = Math.min(EFFECTS.length, legendColumns) * itemWidth;
@@ -134,7 +137,7 @@ export class GalleryScene extends Phaser.Scene {
     this.add.text(this.scale.width / 2, legendY - 40, "EDGE EFFECTS", this.textStyle(17, "#39ff14", true)).setOrigin(0.5);
     EFFECTS.forEach(({ effect, label }, index) => {
       drawEffectBadge(this, effect, 30).setPosition(legendStart + (index % legendColumns) * itemWidth, legendY + Math.floor(index / legendColumns) * 70)
-        .setSize(40, 40).setInteractive().on("pointerover", () => detail.setText(EFFECT_HELP[effect]));
+        .setSize(40, 40).setInteractive().on("pointerover", () => describe(EFFECT_HELP[effect]));
       this.add.text(legendStart + (index % legendColumns) * itemWidth, legendY + Math.floor(index / legendColumns) * 70 + 24, label, this.textStyle(11, "#f2fff7", true)).setOrigin(0.5, 0);
     });
   }

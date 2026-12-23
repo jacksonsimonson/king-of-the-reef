@@ -66,6 +66,11 @@ function syncView(): void {
   const guide = document.querySelector<HTMLElement>("#guide")!;
   guide.hidden = nextView !== "guide";
   if (activeView === nextView) return;
+  window.scrollTo(0, 0);
+  document.querySelectorAll(".gallery-tabs a").forEach(link => {
+    if (link.getAttribute("href") === location.hash) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
   reefAudio.setTrack(showPlay ? `battle-${nextView === "voyage-battle" && run ? run.region as 0 | 1 | 2 : 0}` : `map-${nextView === "voyage" && run ? run.region as 0 | 1 | 2 : 0}`);
   activeGame?.destroy(true);
   activeGame = undefined;
@@ -74,6 +79,7 @@ function syncView(): void {
   else if (nextView === "guide") mountGameGuide(guide);
   else if (nextView !== "menu") {
     document.querySelector(showGallery ? "#gallery-game" : "#game")?.replaceChildren();
+    document.querySelector(showGallery ? "#gallery-game" : "#game")?.scrollTo(0, 0);
     const battle = nextView === "voyage-battle" && run;
     if (playView) playView.dataset.region = battle ? REGIONS[run.region].id : "shoreline";
     const heading = playView?.querySelector(".view-title");
