@@ -19,7 +19,7 @@ p { line-height: 24px; }
 .app-shell { width: calc(100% - 24px); margin: 0 auto; padding-bottom: 12px; }
 /* 8px source corners render at 1x or 2x; the edges repeat without stretching. */
 .menu-screen, .game-panel, .gallery-panel, .voyage-screen, .voyage-dialog { border: 16px solid #537f79; border-image: var(--frame) 8 / 16px / 0 repeat; background: var(--panel); box-shadow: 8px 8px #041521; }
-.menu-screen, .game-panel, .gallery-panel, .voyage-screen { min-height: calc(100dvh - 52px); }
+.menu-screen, .game-panel, .gallery-panel, .voyage-screen { min-height: calc(100dvh - 56px); }
 .game-panel, .gallery-panel, .voyage-screen { padding: 16px; }
 .voyage-screen[data-region="ocean"], .game-panel[data-region="ocean"] { --frame: url("/assets/ui/frame-ocean.svg"); --panel: #102b3e; --raised: #22455e; --accent: #a6d5e2; }
 .voyage-screen[data-region="bermuda"], .game-panel[data-region="bermuda"] { --frame: url("/assets/ui/frame-bermuda.svg"); --panel: #25233b; --raised: #443956; --accent: #d1b5e6; }
@@ -186,8 +186,6 @@ input::placeholder { color: #a0b4ae; opacity: 1; }
 .combat-feedback details { margin-top: 16px; }
 .combat-feedback ol { max-height: 192px; overflow-y: auto; font-size: 16px; line-height: 24px; padding-left: 32px; }
 .combat-feedback li { margin-bottom: 8px; }
-.audio-settings { position: relative; z-index: 20; padding: 8px 16px; color: #eed49b; background: #102d38; font: 16px "Reef Pixel", monospace; }
-.audio-settings summary { cursor: pointer; width: fit-content; }
 .audio-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 0; }
 .audio-controls p { margin: 0; }
 .audio-controls label { display: flex; align-items: center; gap: 8px; }
@@ -274,10 +272,28 @@ body:has(#guide:not([hidden])) { min-width: 320px; }
 .run-finale li { line-height: 1.8; }
 
 /* Shared navigation and input states */
-.audio-settings { background: transparent; padding: 0; }
-.audio-settings summary { line-height: 24px; padding: 8px 12px; color: var(--muted); }
-.audio-settings[open], .audio-settings summary:hover { background: #102d38; color: var(--gold); }
-.audio-controls { padding: 12px; }
+.settings-launcher { display: block; margin: 0 0 4px auto; padding: 0 12px; line-height: 24px; }
+.game-popup { width: min(760px, calc(100vw - 24px)); }
+.game-popup .voyage-detail { border: 0; padding: 0; min-height: 0; background: transparent; }
+.game-popup .voyage-button { margin: 8px 8px 4px 0; }
+.game-popup h3, .guard-name { color: var(--gold); }
+.game-popup .combat-feedback ol { max-height: 50dvh; }
+.game-popup .combat-feedback ol:empty::before { content: "No plays yet"; color: var(--muted); }
+.game-popup .charm-entry { width: 100%; }
+.audio-settings h3 { margin: 16px 0; }
+.audio-settings label { display: flex; align-items: center; gap: 12px; line-height: 24px; margin: 8px 0; }
+.audio-settings input[type="checkbox"] { appearance: auto; width: 20px; height: 20px; accent-color: var(--accent); }
+.audio-controls { display: grid; gap: 8px; }
+.audio-controls input[type="range"] { flex: 1; min-width: 48px; }
+.high-contrast :is(button, a, select, input, summary, h2, h3, h4, p, label, .node-label) { color: white; background-color: #001522; }
+.high-contrast :is(button, a):disabled { color: #a4b7bd; }
+.high-contrast :is([aria-pressed="true"], [aria-current="page"], [aria-selected="true"]) { color: #001522; background: #ffe5a6; }
+.hide-map-labels .node-label { display: none; }
+.voyage-region-heading .map-status { flex-basis: 100%; color: var(--accent); margin: 0; }
+.battle-briefing { max-width: 760px; margin: 48px auto; border-top: 4px solid #719e99; }
+.battle-briefing .encounter-actions { margin-bottom: 20px; }
+.site-nav [role="status"] { margin: 0; color: var(--accent); }
+.game-panel .view-heading-row { row-gap: 4px; }
 .audio-controls input[type="range"] { cursor: pointer; }
 select, .quick-match-setup select { border: 2px solid #628f89; color: var(--gold); background: #071e2a; }
 .voyage-dialog { max-height: calc(100dvh - 24px); overscroll-behavior: contain; }

@@ -1,6 +1,7 @@
+import { panel as makePanel } from '../ui/panels.ts';
 import { FishingSession } from "../fishing/view.ts";
 import {runRecapView} from '../ui/runRecap.ts';
-import { COLOSSALS, companionCard } from './colossals.ts';
+import { COLOSSALS, GUARDS, companionCard } from './colossals.ts';
 import { drawColossalArt } from './colossalArt.ts';
 import { claimColossalReward } from './state.ts';
 import { ABILITIES } from '../abilities.ts';
@@ -36,7 +37,6 @@ export class VoyageView {
   private root: HTMLElement;
   private run: Run | null;
   private preview: number;
-  private selected: string | null = null;
   private observer?: ResizeObserver;
   private storageOk = true;
   private viewingMap = false;
@@ -49,7 +49,7 @@ export class VoyageView {
   private save(): void { if (this.run) this.storageOk = persistRun(this.run); }
   private start(seed?: string): void {
     const id = seed?.trim().slice(0, 64) || crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();
-    this.viewingMap = false; this.run = createRun(id, 2, undefined, true, true); this.preview = 0; this.selected = null; this.save(); this.render();
+    this.viewingMap = false; this.run = createRun(id, 2, undefined, true, true); this.preview = 0; this.save(); this.render();
   }
   private render(): void {
     reefAudio.setTrack(`map-${(this.run?.region ?? 0) as 0 | 1 | 2}`);
@@ -63,14 +63,15 @@ export class VoyageView {
     const top = element("header", "voyage-top");
     const encounter = run?.status === "active" && run.pending && (isEncounterSpace(activeNode(run).type) || run.colossalVersion===1 && activeNode(run).type==='boss') && !this.viewingMap;
     const title = element("div");
-    title.append(element("p", "voyage-kicker", "KING OF THE REEF / EXPEDITION"), element("h2", "voyage-title", run?.status==="won" ? "Voyage victorious" : run?.status==="lost" ? "Voyage recap" : encounter ? (run && activeNode(run).type==="boss" ? "A Colossal awaits" : "A pause in the current") : run ? "Chart your course" : "Beyond the shallows"));
+    title.append(element("p", "voyage-kicker", "KING OF THE REEF / EXPEDITION"), element("h2", "voyage-title", run?.status==="won" ? "Voyage victorious" : run?.status==="lost" ? "Voyage recap" : run?.pending && !this.viewingMap && !encounter ? "Rival school" : encounter ? (run && activeNode(run).type==="boss" ? "A Colossal awaits" : "A pause in the current") : run ? "Chart your course" : "Beyond the shallows"));
     const controls = element("nav", "voyage-controls");
     const menu = element("a", "voyage-button", "Main Menu"); menu.href = "#menu";
     controls.append(menu);
     controls.append(button('Collection journal', () => openJournal(run)));
     if (run) controls.append(button('Inspect school', () => openJournal(run, 'school')));
     if (run) controls.append(button("New voyage", () => this.newRunDialog()));
-    if (this.viewingMap && run?.pending && isEncounterSpace(activeNode(run).type)) controls.prepend(button("Resume visit →", () => { this.viewingMap = false; this.preview = run.region; this.render(); }));
+    if (run?.status === "active") controls.append(button("Tide Charms", () => this.popup("Tide Charms", this.charmInventory(run))));
+    if (this.viewingMap && run?.pending) controls.prepend(button("Resume visit →", () => { this.viewingMap = false; this.preview = run.region; this.render(); }));
     top.append(title, controls); this.root.append(top);
     if(run&&run.status!=='active'){
       const recap=runRecapView(run,()=>this.newRunDialog());this.root.append(recap);
@@ -90,6 +91,16 @@ export class VoyageView {
       panel.append(stock,button('Continue without recruiting',()=>{claimColossalReward(run,-1);this.preview=run.region;this.save();this.render();}));
       this.root.append(panel);return;
     }
+    if (run?.pending && !encounter && !this.viewingMap && run.status === 'active') {
+      const node = activeNode(run);
+      const briefing = element('section', 'encounter-content battle-briefing');
+      briefing.append(element('h3', '', node.type === 'boss' ? REGIONS[run.region].boss : node.elite ? 'Elite battle' : 'Battle'));
+      this.renderEncounterActions(briefing, run, node);
+      briefing.append(button('View chart', () => { this.viewingMap = true; this.render(); }));
+      this.root.append(briefing);
+      window.scrollTo(0, 0);
+      return;
+    }
     if (encounter && run) {
       this.renderEncounter(run, activeNode(run));
       if (run.fishing) this.openFishing(true);
@@ -101,10 +112,12 @@ export class VoyageView {
       const seed = element("input"); seed.placeholder = "Optional voyage seed"; seed.maxLength = 64; seed.setAttribute("aria-label", "Voyage seed");
       intro.append(seed, button("Begin voyage →", () => this.start(seed.value)));
       this.root.append(intro);
+      window.scrollTo(0, 0);
+      return;
     }
     const tabs = element("div", "voyage-regions");
     REGIONS.forEach((region, index) => {
-      const tab = button(`0${index + 1}   ${region.name}${run && index > run.region ? " · UNCHARTED" : ""}`, () => { this.preview = index; this.selected = null; this.render(); }, "region-tab");
+      const tab = button(`0${index + 1}   ${region.name}${run && index > run.region ? " · UNCHARTED" : ""}`, () => { this.preview = index; this.render(); }, "region-tab");
       tab.setAttribute("aria-pressed", String(index === this.preview)); tabs.append(tab);
     });
     this.root.append(tabs);
@@ -121,8 +134,7 @@ export class VoyageView {
       regionHeading.append(resources);
     }
     this.root.append(regionHeading);
-    const displayRun = run ?? createRun("WELCOME", 2, undefined, true);
-    const map = displayRun.maps[this.preview];
+    const map = run.maps[this.preview];
     const viewport = element("div", "voyage-map-scroll");
     const stage = element("div", "voyage-map");
     const background = element("canvas", "voyage-scenery"); background.setAttribute("aria-hidden", "true");
@@ -136,7 +148,7 @@ export class VoyageView {
     map.nodes.forEach((node) => {
       const info = SPACE_INFO[node.type];
       const label = node.type === "boss" ? run?.colossalVersion===1 ? COLOSSALS[this.preview].name : region.boss : node.elite ? "Elite battle" : info.name;
-      const btn = button("", () => { this.selected = node.id; this.renderDetail(); }, `map-node node-${node.type}`);
+      const btn = button("", () => this.renderDetail(run, node), `map-node node-${node.type}`);
       btn.style.setProperty("--node-color", node.elite ? "#ffd582" : info.color);
       btn.setAttribute("aria-label", `${label}, step ${node.column}${available.includes(node.id) ? ", available" : ""}`);
       btn.title = label;
@@ -153,7 +165,7 @@ export class VoyageView {
       const height = Math.max(540, Math.min(740, window.innerHeight - 380));
       stage.style.width = `${width}px`; stage.style.height = `${height}px`;
       for (const canvas of [background, paths]) { canvas.width = width; canvas.height = height; }
-      drawSeascape(background, region.id, displayRun.seed);
+      drawSeascape(background, region.id, run.seed);
       const positions = new Map<string, { x: number; y: number }>();
       map.nodes.forEach((node) => {
         const x = Math.round(108 + node.column * (width - 224) / lastColumn);
@@ -187,14 +199,13 @@ export class VoyageView {
     }
     footer.append(legend, element("p", "voyage-seed", run ? (this.storageOk ? "AUTO-SAVED" : "SAVE UNAVAILABLE — KEEP THIS TAB OPEN") : "A different chart for every voyage"));
     this.root.append(footer);
-    const detail = element("section", "voyage-detail"); detail.id = "voyage-detail"; detail.setAttribute("aria-live", "polite"); this.root.append(detail);
-    this.renderDetail();
-    if (run) {
-      const bag = element("details", "voyage-school");
-      bag.append(element("summary", "", `Tide Charms · ${Math.min(run.charms.length, CHARM_CAPACITY)}/${CHARM_CAPACITY}${run.charms.length > CHARM_CAPACITY ? ` · ${run.charms.length - CHARM_CAPACITY} Legacy Extras` : ""}`));
-      bag.append(this.charmInventory(run)); this.root.append(bag);
-    }
+    if (run.log) regionHeading.append(element("p", "map-status", run.log));
     if (run?.fishing) this.openFishing(true);
+  }
+  private popup(title: string, content: HTMLElement): void {
+    const dialog = makePanel(this.root, title, content);
+    dialog.addEventListener('close', () => dialog.remove(), {once: true});
+    dialog.showModal();
   }
   private charmInventory(run: Run): HTMLElement {
     const section = element("section", "held-charms");
@@ -213,21 +224,21 @@ export class VoyageView {
     if (run.charms.length > CHARM_CAPACITY) section.append(element("p", "", `${run.charms.length - CHARM_CAPACITY} reserve charms`));
     return section;
   }
-  private renderDetail(): void {
-    const panel = this.root.querySelector<HTMLElement>("#voyage-detail")!;
-    panel.replaceChildren();
-    const run = this.run;
-    if (!run) return;
-    if (run.status !== "active") {
-      panel.append(element("h3", "", run.status === "won" ? "The three seas are yours." : "Your voyage has ended."), element("p", "", run.log), button("Sail again →", () => this.newRunDialog())); return;
-    }
+  private renderDetail(run: Run, node: MapNode): void {
+    const panel = element('section', 'voyage-detail');
+    this.describeSpace(panel, run, node);
+    this.popup('Chart space', panel);
+  }
+  private describeSpace(panel: HTMLElement, run: Run, node: MapNode): void {
     if (this.preview !== run.region) {
       panel.append(element("h3", "", this.preview > run.region ? "Waters yet to be charted" : "A sea behind you"), button("Return to your school →", () => { this.preview = run.region; this.render(); })); return;
     }
-    const node = run.pending ? activeNode(run) : run.maps[run.region].nodes.find((n) => n.id === this.selected);
-    if (!node) { panel.append(element("h3", "", "Next stop"), element("p", "", run.log)); return; }
     const info = SPACE_INFO[node.type];
     panel.append(element("h3", "", node.type === "boss" ? run.colossalVersion===1 ? COLOSSALS[run.region].name : REGIONS[run.region].boss : node.elite ? "Elite battle" : info.name));
+    if (run.pending && node.id !== run.pending) {
+      panel.append(element('p', '', 'Finish your current visit first.'));
+      return;
+    }
     if (node.type === 'battle' && run.rivalSchoolVersion === 1) {
 
       if (!run.pending) panel.append(element('p', '', 'Win: ' + battleWinReward(run, node) + ' shells. Tie: ' + (run.voyageVersion === 2 ? 6 : 4) + ' shells. Loss: −1 resolve.'));
@@ -243,7 +254,7 @@ export class VoyageView {
       panel.append(button("Resume visit →", () => { this.viewingMap = false; this.render(); }));
       return;
     }
-    this.renderEncounterActions(panel, run, node);
+    panel.append(button("Resume battle →", () => { this.viewingMap = false; this.render(); }));
   }
   private renderEncounter(run: Run, node: MapNode): void {
     const screen = element("section", "encounter-screen"); screen.dataset.encounter = node.type;
@@ -275,6 +286,10 @@ export class VoyageView {
         : '1 tide · Saved battle'));
       const reward = battleWinReward(run, node);
       panel.append(element("p", "", `Win: ${reward} shells. ${node.type === "boss" ? "Tie: rematch." : `Tie: ${run.voyageVersion === 2 ? 6 : 4} shells.`} Loss: −1 resolve.`));
+      const guard = GUARDS[run.region];
+      if (node.type === 'boss' && run.guardVersion && run.roster.includes(guard.texture)) {
+        panel.append(element('p', 'guard-name', guard.name + ' · ' + ABILITIES[guard.ability].name));
+      }
       const attempts=node.type==='boss'?run.recap?.regions[run.region].bossAttempts:undefined;
       if(node.type==='boss')panel.append(element('p','encounter-status',`${attempts===undefined?'':`Attempt ${attempts+1} · `}${run.charms.length} charm${run.charms.length===1?'':'s'} remaining`));
       actions.append(button(run.battle ? "Resume saved battle →" : node.type === "boss" ? attempts ? "Rematch Colossal →" : "Challenge Colossal →" : "Enter battle →", () => { this.save(); window.location.hash = "#voyage-battle"; }));
@@ -321,7 +336,7 @@ export class VoyageView {
       const confirm = button("", () => {
         if (resolveVisit(run, hydration ? "rest" : [...selected][0], [...selected])) {
           reefAudio.play(hydration ? "heal" : "reward");
-          this.selected = null; this.save(); this.render();
+          this.save(); this.render();
         }
       });
       const picks: HTMLButtonElement[] = [];
@@ -368,7 +383,7 @@ export class VoyageView {
       }
       for (const choice of event.choices) {
         const pick = button(choice.label, () => {
-          if (resolveVisit(run, choice.id, choice.trade || choice.heal ? selected : [])) { reefAudio.play('reward'); this.selected = null; this.save(); this.render(); }
+          if (resolveVisit(run, choice.id, choice.trade || choice.heal ? selected : [])) { reefAudio.play('reward'); this.save(); this.render(); }
         }); buttons.push(pick); actions.append(pick);
       }
 
@@ -381,7 +396,7 @@ export class VoyageView {
     panel.append(actions);
   }
   private resolve(choice: string): void {
-    if (this.run && resolveVisit(this.run, choice)) { if (choice !== "leave") reefAudio.play("reward"); this.selected = null; this.save(); this.render(); }
+    if (this.run && resolveVisit(this.run, choice)) { if (choice !== "leave") reefAudio.play("reward"); this.save(); this.render(); }
   }
   private replaceCharm(offerId: string): void {
     const run = this.run, offer = run && shopOffers(run).find(o => o.id === offerId);
@@ -413,7 +428,7 @@ export class VoyageView {
     this.fishing = new FishingSession({ ...fish, owner: "player", condition: "healthy" }, attempt.snapshot, run.seed, resumed,
       (snapshot) => { if (run.fishing?.nodeId === attempt.nodeId) { run.fishing.snapshot = snapshot; this.save(); } },
       (snapshot) => { reefAudio.play(snapshot.status === "caught" ? "reward" : "defeat"); finishFishing(run, snapshot); this.save(); },
-      () => { this.fishing = undefined; this.selected = null; this.render(); });
+      () => { this.fishing = undefined; this.render(); });
   }
   private newRunDialog(): void {
     const dialog = element("dialog", "voyage-dialog");

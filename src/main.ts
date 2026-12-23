@@ -82,6 +82,7 @@ function syncView(): void {
     document.querySelector(showGallery ? "#gallery-game" : "#game")?.scrollTo(0, 0);
     const battle = nextView === "voyage-battle" && run;
     if (playView) playView.dataset.region = battle ? REGIONS[run.region].id : "shoreline";
+    playView?.querySelector("nav")?.setAttribute("aria-label", battle ? "Voyage battle navigation" : "Quick match navigation");
     const heading = playView?.querySelector(".view-title");
     const back = playView?.querySelector<HTMLAnchorElement>(".nav-link");
     if (heading) heading.textContent = battle ? `${REGIONS[run.region].name} · ${activeNode(run).type === "boss" ? (run.colossalVersion===1 ? COLOSSALS[run.region].name : REGIONS[run.region].boss) : activeNode(run).elite ? "Elite Battle" : "Battle"}` : "Quick Match";

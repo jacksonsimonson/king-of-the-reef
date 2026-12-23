@@ -17,6 +17,7 @@ import { tidePlayLimit } from '../twoTide.ts';
 export interface Run {
   recap?:RunRecap;
   colossalVersion?: 1;
+  guardVersion?: 1;
   colossalReward?: 0 | 1;
   version: 1; seed: string; region: number; maps: RegionMap[]; current: string;
   visited: string[]; pending: string | null; school: FishCard[]; shells: number;
@@ -55,7 +56,7 @@ export function createRun(seed: string, version: 1 | 2 = 2, startingSchool?: Sta
   const run: Run = { version: 1, seed, region: 0, maps, current: maps[0].nodes[0].id, visited: [maps[0].nodes[0].id], pending: null, school: [], roster, reefPoolVersion: 3, cardBalanceVersion: 7, oceanPoolVersion: 1, charmPoolVersion: 3, charms: [], shells: 18, resolve: 3, status: "active", log: "A new school gathers in the shallows. Choose your first fishing spot.", serial: 0 };
   if(startingSchool!==undefined)run.startingSchool=startingSchool;
   run.eventVersion = 1;
-  if (withColossals) run.colossalVersion = 1;
+  if (withColossals) { run.colossalVersion = 1; run.guardVersion = 1; }
   run.rivalSchoolVersion = 1;
   if (version === 2) maps.forEach(map => addEliteSpaces(map, seed));
   if (version === 2) { run.voyageVersion = 2; run.shells = 24; }
@@ -124,7 +125,7 @@ export function rivalDeckFor(run: Run): FishCard[] {
   const node = activeNode(run);
   if (run.colossalVersion === 1 && node.type === 'boss') {
     const pool=regionPool(run).filter(texture=>run.roster.includes(texture)).map(texture=>({...runFishDefinition(run,texture)!,owner:'rival' as const,condition:'healthy' as const}));
-    return colossalSchool(pool,run.region,run.seed+':'+node.id);
+    return colossalSchool(pool,run.region,run.seed+':'+node.id,run.guardVersion === 1);
   }
   if (run.rivalSchoolVersion === 1 && node.type === 'battle') {
     const pool = [...new Set(regionPool(run))].filter(texture => run.roster.includes(texture))
@@ -327,6 +328,7 @@ export function loadRun(): Run | null {
     const savedMaps = run.maps;
     if(run.recap!==undefined&&!validRecap(run.recap))return null;
     if (run.colossalVersion !== undefined && run.colossalVersion !== 1) return null;
+    if (run.guardVersion !== undefined && (run.guardVersion !== 1 || run.colossalVersion !== 1)) return null;
     if (run.colossalReward !== undefined && (run.colossalVersion !== 1 || ![0,1].includes(run.colossalReward) || run.region!==run.colossalReward+1 || run.status!=='active' || run.battle)) return null;
     if (run.campVersion !== undefined && run.campVersion !== 1) return null;
     if (run.rivalSchoolVersion !== undefined && run.rivalSchoolVersion !== 1) return null;

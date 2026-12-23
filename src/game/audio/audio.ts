@@ -1,3 +1,4 @@
+import { displayOptions, panel as makePanel, panelButton } from "../ui/panels.ts";
 import { readAudioSettings, type AudioSettings } from './settings.ts';
 import { SAMPLE_RATE, synthesizeEffect, synthesizeMusic, type Effect, type Track } from './synthesis.ts';
 
@@ -97,9 +98,17 @@ export const reefAudio = new ReefAudio();
 
 export function mountAudioControls(): void {
   reefAudio.load();
-  const panel = document.createElement('details'); panel.className = 'audio-settings';
-  panel.innerHTML = `<summary>Sound</summary><div class="audio-controls"><p role="status"></p><button type="button" data-enable>Enable audio</button><label><input type="checkbox" data-mute> Mute all sound</label><label>Music <input type="range" min="0" max="100" step="1" data-music><output></output></label><label>Effects <input type="range" min="0" max="100" step="1" data-effects><output></output></label><button type="button" data-test>Test sound</button></div>`;
-  document.querySelector('.app-shell')!.prepend(panel);
+  const panel = document.createElement('div'); panel.className = 'audio-settings';
+  panel.innerHTML = `<h2>Settings</h2><h3>Audio</h3><div class="audio-controls"><p role="status"></p><button type="button" data-enable>Enable audio</button><label><input type="checkbox" data-mute> Mute all sound</label><label>Music <input type="range" min="0" max="100" step="1" data-music><output></output></label><label>Effects <input type="range" min="0" max="100" step="1" data-effects><output></output></label><button type="button" data-test>Test sound</button></div>`;
+  const heading = document.createElement('h3');
+  heading.textContent = 'Display & accessibility';
+  panel.append(heading);
+  displayOptions(panel);
+  const dialog = makePanel(document.body, 'Settings', panel);
+  const launcher = panelButton('Settings', dialog);
+  launcher.classList.add('settings-launcher');
+  document.querySelector('.app-shell')!.prepend(launcher);
+  window.addEventListener('hashchange', () => dialog.close());
   const mute = panel.querySelector<HTMLInputElement>('[data-mute]')!;
   const sliders = (['music', 'effects'] as const).map(key => ({ key, input: panel.querySelector<HTMLInputElement>(`[data-${key}]`)! }));
   const refresh = () => {
