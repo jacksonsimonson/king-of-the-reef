@@ -1,19 +1,19 @@
 import Phaser from "phaser";
 import { FoundationScene } from "./scenes/FoundationScene";
-import { GalleryScene, GALLERY_HEIGHT, ROSTER_HEIGHT } from "./scenes/GalleryScene";
+import { GalleryScene, galleryHeight } from "./scenes/GalleryScene";
 
 export type GameView = "play" | "gallery" | "gallery-roster";
 
 export function createGameConfig(view: GameView, boardSize = 5): Phaser.Types.Core.GameConfig {
   const gallery = view === "gallery" || view === "gallery-roster";
   const parent = document.querySelector(gallery ? "#gallery-game" : "#game");
-  const canvasWidth = Math.max(gallery ? 1360 : 2000 + (boardSize - 5) * 102, Math.floor(parent?.clientWidth ?? window.innerWidth - 64));
-  const playHeight = Math.max(820 + (boardSize - 5) * 102, window.innerHeight - 145);
+  const canvasWidth = Math.max(gallery ? 864 : 1184 + (boardSize - 5) * 102, Math.floor(parent?.clientWidth ?? window.innerWidth - 64));
+  const playHeight = Math.max(736 + (boardSize - 5) * 102, window.innerHeight - 144);
   return {
   type: Phaser.AUTO,
   parent: gallery ? "gallery-game" : "game",
   width: canvasWidth,
-  height: gallery ? (view === "gallery-roster" ? ROSTER_HEIGHT : GALLERY_HEIGHT) : playHeight,
+  height: gallery ? galleryHeight(canvasWidth) : playHeight,
   backgroundColor: "#00233a",
   scene: gallery ? [GalleryScene] : [FoundationScene],
   scale: {

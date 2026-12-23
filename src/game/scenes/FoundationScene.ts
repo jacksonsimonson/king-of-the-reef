@@ -164,7 +164,7 @@ export class FoundationScene extends Phaser.Scene {
     }
     document.querySelector("#game")?.after(this.feedbackPanel);
     this.controls = document.createElement('details'); this.controls.className = 'battle-controls'; this.controls.setAttribute('aria-label', 'Battle controls');
-    document.querySelector('#game')?.before(this.controls);
+    this.feedbackPanel.before(this.controls);
     const cleanup = () => { this.abilityDialog?.close(); this.controls?.remove(); this.summaryDialog?.remove(); };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup); this.events.once(Phaser.Scenes.Events.DESTROY, cleanup);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.feedbackPanel?.remove(); });
@@ -277,38 +277,44 @@ export class FoundationScene extends Phaser.Scene {
     }
 
     add(pixelPanel(this, this.scale.width / 2, 48, this.scale.width - 32, 80));
-    add(this.add.text(40, 22, "KING OF THE REEF", this.textStyle(24, "#eed49b")));
-    add(this.add.text(40, 65, message, this.textStyle(16, "#b8ffd0")).setWordWrapWidth(1200));
-    add(this.add.text(this.scale.width - 40, 26, `YOU ${scores.player}  ·  ${scores.rival} RIVAL`, this.textStyle(16, "#ffb8d8")).setOrigin(1, 0));
-    add(this.add.text(this.scale.width - 40, 58, `FISH PLAYED ${this.plays.player}/${this.playLimit}  ·  ${this.plays.rival}/${this.playLimit}`, this.textStyle(16, "#b8d7dc")).setOrigin(1, 0));
+    add(this.add.text(36, 22, message, this.textStyle(16, "#b8ffd0")).setWordWrapWidth(this.scale.width - 440));
+    add(this.add.text(this.scale.width - 36, 26, `YOU ${scores.player}  ·  ${scores.rival} RIVAL`, this.textStyle(16, "#ffb8d8")).setOrigin(1, 0));
+    add(this.add.text(this.scale.width - 36, 54, `FISH PLAYED ${this.plays.player}/${this.playLimit}  ·  ${this.plays.rival}/${this.playLimit}`, this.textStyle(16, "#b8d7dc")).setOrigin(1, 0));
 
     const board = this.boardOrigin();
-    this.drawSidePanel(38, board.y, "YOUR DECK", this.playerDeck.length, "player");
-    this.drawCharms(38, board.y + 230);
-    this.drawSidePanel(this.scale.width - 194, board.y, "RIVAL DECK", this.rivalDeck.length, "rival");
-    add(this.add.text(this.scale.width - 194, board.y + 230, "TIDE CHARMS", this.textStyle(16, "#ff8b8b")));
-    add(this.add.text(this.scale.width - 194, board.y + 262, "NONE", this.textStyle(8, "#8aa8b5")));
-
-    const playerHandCenter = board.x - 280;
-    const rivalHandCenter = board.x + this.boardSpan() + 280;
+    const compact = board.x < 744;
+    const offset = compact ? Math.floor(board.x / 2) : 280;
+    const playerHandCenter = board.x - offset;
+    const rivalHandCenter = board.x + this.boardSpan() + offset;
+    if (compact) {
+      // The sixth hand slot holds the charms. Reserve counts move into the headings.
+      this.drawCharms(playerHandCenter + 6, board.y + 336, true);
+    } else {
+      this.drawSidePanel(38, board.y, "YOUR DECK", this.playerDeck.length, "player");
+      this.drawCharms(38, board.y + 230);
+      this.drawSidePanel(this.scale.width - 194, board.y, "RIVAL DECK", this.rivalDeck.length, "rival");
+    }
     const activeCenter = this.turn === "player" ? playerHandCenter : rivalHandCenter;
-    if (!this.finished) add(this.add.rectangle(activeCenter, board.y - 12, 184, 4, this.turn === "player" ? 0x69bbff : 0xff8b8b));
-    add(this.add.text(playerHandCenter - 92, board.y - 35, this.turn === "player" ? "YOUR HAND" : "RIVAL TURN", this.textStyle(15, "#69bbff", true)));
+    if (!this.finished) add(this.add.rectangle(activeCenter, board.y - 10, 184, 4, this.turn === "player" ? 0x69bbff : 0xff8b8b));
+    const handTitle = (x: number, label: string, color: string, count: number) => {
+      add(this.add.text(x, board.y - 34, compact ? `${label} · DECK ${count}` : label, this.textStyle(16, color)).setOrigin(.5, 0));
+    };
+    handTitle(playerHandCenter, "YOUR HAND", "#69bbff", this.playerDeck.length);
     this.playerHand.forEach((slot, index) => {
-      const position = this.handPosition(index, playerHandCenter, board.y);
+      const position = this.handPosition(index, playerHandCenter, board.y, compact);
       this.drawPlayerHandSlot(slot, position.x, position.y);
     });
 
-    add(this.add.text(rivalHandCenter - 92, board.y - 35, "RIVAL HAND", this.textStyle(15, "#ff8b8b", true)));
+    handTitle(rivalHandCenter, "RIVAL HAND", "#ff8b8b", this.rivalDeck.length);
     this.rivalHand.forEach((slot, index) => {
-      const position = this.handPosition(index, rivalHandCenter, board.y);
+      const position = this.handPosition(index, rivalHandCenter, board.y, compact);
       const card = slot.revealed && !slot.played
         ? this.drawFishCard(slot.card, position.x, position.y, HAND_CARD_SIZE, false)
         : this.drawCardBack(position.x, position.y, HAND_CARD_SIZE, "rival", undefined, slot.played ? 0.22 : 1);
       if (this.pendingReveal && !slot.played && !slot.revealed) {
         card.setSize(HAND_CARD_SIZE, HAND_CARD_SIZE).setInteractive({ useHandCursor: true });
         card.on("pointerdown", () => this.chooseReveal(slot));
-        add(this.add.text(position.x, position.y + 90, "REVEAL", this.textStyle(16, "#81e8ed")).setOrigin(0.5));
+        add(this.add.text(position.x, position.y + 62, "REVEAL", this.textStyle(8, "#81e8ed")).setOrigin(0.5));
       }
     });
 
@@ -364,19 +370,19 @@ export class FoundationScene extends Phaser.Scene {
     }
     this.drawLegalMarkers();
     if (this.pendingReveal === "charm") {
-      const cancel = this.add.text(38, board.y + 520, "CANCEL REVEAL", this.textStyle(8, "#eed49b")).setInteractive({ useHandCursor: true });
+      const cancel = this.add.text(24, board.y + 506, "CANCEL REVEAL", this.textStyle(8, "#eed49b")).setInteractive({ useHandCursor: true });
       cancel.on("pointerdown", () => { this.pendingReveal = null; this.render("Reveal canceled. Charm kept."); });
       add(cancel);
     }
 
     if (this.pendingDrift) {
-      const cancel = this.add.text(38, board.y + 500, "CANCEL DRIFT", this.textStyle(8, "#eed49b")).setInteractive({ useHandCursor: true });
+      const cancel = this.add.text(24, board.y + 506, "CANCEL DRIFT", this.textStyle(8, "#eed49b")).setInteractive({ useHandCursor: true });
       cancel.on("pointerdown", () => { this.pendingDrift = false; this.driftFrom = null; this.render("Drift canceled. Charm kept."); }); add(cancel);
     }
     this.renderControls(message);
     if (this.finished) this.drawResult(scores.player, scores.rival);
     else {
-      const detail = this.add.text(40, this.scale.height - 68, "", this.textStyle(16, "#b8d7dc")).setWordWrapWidth(this.scale.width - 80);
+      const detail = this.add.text(40, this.scale.height - 76, "", this.textStyle(16, "#b8d7dc")).setWordWrapWidth(this.scale.width - 80);
       add(detail);
       this.events.removeAllListeners("card-hover");
       this.events.on("card-hover", (fish: FishCard) => detail.setText(cardDescription(fish) + (this.shocked.has(fish.id) ? " SHOCKED: all edges disabled for this battle." : "")));
@@ -395,11 +401,12 @@ export class FoundationScene extends Phaser.Scene {
     const span = this.boardSpan();
     return {
       x: Math.floor((this.scale.width - span) / 2),
-      y: Math.max(120, Math.floor((this.scale.height - span) / 2)),
+      y: Math.max(132, Math.floor((this.scale.height - span) / 2) + 16),
     };
   }
 
-  private handPosition(index: number, centerX: number, boardY: number): { x: number; y: number } {
+  private handPosition(index: number, centerX: number, boardY: number, compact: boolean): { x: number; y: number } {
+    if (compact) return { x: centerX + (index % 2 ? 82 : -82), y: boardY + 82 + Math.floor(index / 2) * 166 };
     const positions = [
       { x: -164, y: 82 },
       { x: 0, y: 82 },
@@ -415,7 +422,7 @@ export class FoundationScene extends Phaser.Scene {
     this.drawFishCard(slot.card, x, y, HAND_CARD_SIZE, false, true);
     if (slot.played) return;
     const card = this.drawFishCard(slot.card, x, y, HAND_CARD_SIZE, selected);
-    if (slot.revealed) this.ui?.add(this.add.text(x, y + 90, "REVEALED", this.textStyle(16, "#81e8ed")).setOrigin(0.5));
+    if (slot.revealed) this.ui?.add(this.add.text(x, y + 62, "REVEALED", this.textStyle(8, "#81e8ed")).setOrigin(0.5));
     if (this.turn !== "player" || this.resolving || this.finished || this.pendingReveal || this.pendingRally || this.pendingDraft || this.pendingDrift) return;
 
     card.setInteractive({ useHandCursor: true });
@@ -572,15 +579,17 @@ export class FoundationScene extends Phaser.Scene {
     return card;
   }
 
-  private drawCharms(x: number, y: number): void {
-    this.ui?.add(this.add.text(x, y, "TIDE CHARMS", this.textStyle(16, "#eed49b")));
-    this.ui?.add(this.add.text(x, y + 24, `${availableCharms(this.charms).length}/${CHARM_CAPACITY}`, this.textStyle(8, "#8aa8b5")));
+  private drawCharms(x: number, y: number, compact = false): void {
+    const firstRow = compact ? 44 : 58;
+    const step = compact ? 44 : 48;
+    this.ui?.add(this.add.text(x, y, "TIDE CHARMS", this.textStyle(compact ? 8 : 16, "#eed49b")));
+    if (!compact) this.ui?.add(this.add.text(x, y + 24, `${availableCharms(this.charms).length}/${CHARM_CAPACITY}`, this.textStyle(8, "#8aa8b5")));
     availableCharms(this.charms).forEach((id, index) => {
       const count = 1;
       const active = this.canUseCharm(id);
       const key = `charm-${id}`;
       if (!this.textures.exists(key)) this.textures.addCanvas(key, charmCanvas(id, 2));
-      const row = this.add.container(x, y + 58 + index * 48);
+      const row = this.add.container(x, y + firstRow + index * step);
       const frame = this.add.rectangle(76, 0, 152, 40, active ? 0x28545a : 0x102d3c).setStrokeStyle(2, active ? 0x81e8ed : 0x446270);
       const icon = this.add.image(18, 0, key);
       const label = this.add.text(38, -12, `${CHARMS[id].name.replace(" ", "\n")} ×${count}`, this.textStyle(8, count ? "#eed49b" : "#8aa8b5"));
@@ -590,8 +599,8 @@ export class FoundationScene extends Phaser.Scene {
       frame.on("pointerdown", () => this.useCharm(id));
     });
     for (let index = availableCharms(this.charms).length; index < CHARM_CAPACITY; index++) {
-      this.ui?.add(this.add.rectangle(x + 76, y + 58 + index * 48, 152, 40, 0x102d3c).setStrokeStyle(2, 0x446270));
-      this.ui?.add(this.add.text(x + 38, y + 50 + index * 48, "EMPTY SLOT", this.textStyle(8, "#8aa8b5")));
+      this.ui?.add(this.add.rectangle(x + 76, y + firstRow + index * step, 152, 40, 0x102d3c).setStrokeStyle(2, 0x446270));
+      this.ui?.add(this.add.text(x + 38, y + firstRow - 8 + index * step, "EMPTY SLOT", this.textStyle(8, "#8aa8b5")));
     }
   }
 
