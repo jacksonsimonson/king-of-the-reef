@@ -1,3 +1,4 @@
+import { display, panel, panelButton } from '../ui/panels';
 import {abilityDialog} from '../ui/abilityDialog';
 import {freshColossal} from '../colossalState';
 import {COLOSSALS} from '../run/colossals';
@@ -98,7 +99,7 @@ export class FoundationScene extends Phaser.Scene {
   private playerDeck: FishCard[] = [];
   private rivalDeck: FishCard[] = [];
   private selectedId: string | null = null;
-  private controls?: HTMLDetailsElement;
+  private controls?: HTMLElement;
   private targetIndex = 0;
   private turn: "player" | "rival" = "player";
   private finished = false;
@@ -116,8 +117,7 @@ export class FoundationScene extends Phaser.Scene {
   private pendingDrift = false;
   private driftFrom: number | null = null;
   private resolving = false;
-  private motionReduced = false;
-  private feedbackPanel?: HTMLElement;
+
   private feedbackLog?: HTMLOListElement;
   private boardDrawings = new Map<string, Phaser.GameObjects.Container>();
   private plays = { player: 0, rival: 0 };
@@ -149,26 +149,37 @@ export class FoundationScene extends Phaser.Scene {
       [this.waterColor, this.borderColor] = palette;
     }
     this.terrain = terrainForRules(this.rules);
-    this.motionReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.feedbackPanel = document.createElement("section"); this.feedbackPanel.className = "combat-feedback";
-    const toggle = document.createElement("button"); toggle.className = "voyage-button";
-    const setLabel = () => { toggle.textContent = this.motionReduced ? "Motion: Reduced" : "Motion: Animated"; toggle.setAttribute("aria-pressed", String(this.motionReduced)); };
-    setLabel(); toggle.onclick = () => { this.motionReduced = !this.motionReduced; setLabel(); };
-    const details = document.createElement("details");
-    const summary = document.createElement("summary"); summary.textContent = "Combat log";
-    this.feedbackLog = document.createElement("ol"); this.feedbackLog.setAttribute("aria-label", "Combat log");
-    details.append(summary, this.feedbackLog); this.feedbackPanel.append(toggle, details);
+    const play = document.querySelector<HTMLElement>('#play')!;
+    const nav = play.querySelector('nav')!;
+    const log = document.createElement('section');
+    log.className = 'combat-feedback';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Combat log';
+    this.feedbackLog = document.createElement('ol');
+    this.feedbackLog.setAttribute('aria-label', 'Combat log');
+    log.append(heading, this.feedbackLog);
+    this.controls = document.createElement('div');
+    this.controls.className = 'battle-controls';
+    const controlsDialog = panel(play, 'Battle controls', this.controls);
+    const logDialog = panel(play, 'Combat log', log);
+    const controlsButton = panelButton('Battle controls', controlsDialog);
+    const logButton = panelButton('Combat log', logDialog);
+    logButton.addEventListener('click', () => {
+      if (this.feedbackLog) this.feedbackLog.scrollTop = this.feedbackLog.scrollHeight;
+    });
+    nav.prepend(controlsButton, logButton);
     if (this.voyageBattle) {
-      this.saveStatus = document.createElement("p"); this.saveStatus.setAttribute("role", "status");
-      this.feedbackPanel.prepend(this.saveStatus);
+      this.saveStatus = document.createElement("p");
+      this.saveStatus.setAttribute("role", "status");
+      nav.append(this.saveStatus);
     }
-    document.querySelector("#game")?.after(this.feedbackPanel);
-    this.controls = document.createElement('details'); this.controls.className = 'battle-controls'; this.controls.setAttribute('aria-label', 'Battle controls');
-    this.feedbackPanel.before(this.controls);
-    const cleanup = () => { this.abilityDialog?.close(); this.controls?.remove(); this.summaryDialog?.remove(); };
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup); this.events.once(Phaser.Scenes.Events.DESTROY, cleanup);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.feedbackPanel?.remove(); });
-    this.events.once(Phaser.Scenes.Events.DESTROY, () => { this.feedbackPanel?.remove(); });
+    const cleanup = () => {
+      this.abilityDialog?.close();
+      this.summaryDialog?.remove();
+      for (const el of [controlsDialog, logDialog, controlsButton, logButton, this.saveStatus]) el?.remove();
+    };
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);
+    this.events.once(Phaser.Scenes.Events.DESTROY, cleanup);
     if (this.voyageBattle?.checkpoint) this.restoreBattle(this.voyageBattle.checkpoint);
     else this.resetMatch();
   }
@@ -696,7 +707,6 @@ export class FoundationScene extends Phaser.Scene {
     const root = this.controls; if (!root) return;
     const focused = root.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.control : undefined;
     root.replaceChildren();
-    const summaryControl = document.createElement('summary'); summaryControl.textContent = 'Battle controls · keyboard and text'; root.append(summaryControl);
     const text = (value: string) => { const p = document.createElement('p'); p.textContent = value; root.append(p); return p; };
     const heading = document.createElement('h3'); heading.textContent = 'Battle controls'; root.append(heading);
     const threat=this.abilityMemory.colossal;
@@ -851,17 +861,38 @@ export class FoundationScene extends Phaser.Scene {
 
   private async showCombatFrame(frame: CombatFrame): Promise<void> {
     const before = this.board;
+    const beforeShock = this.shocked;
     const highlights = frameHighlights(before, this.shocked, frame);
     const oldScore = this.getScores();
     const cue = combatCue(before, this.shocked, frame);
     if (cue) reefAudio.play(cue);
     for (const line of describeFrame(before, this.shocked, frame)) this.logCombat(line);
     this.board = frame.board; this.shocked = frame.shocked;
-    this.render("Resolving: " + frame.label);
+    const signature = COLOSSALS.some(boss => boss.name === frame.label);
+    this.render(signature ? frame.notes[0] ?? frame.label : frame.label);
     if (!this.sys.isActive()) return;
     const origin = this.boardOrigin();
     const position = (index: number) => ({ x: origin.x + (index % this.rules.size) * (CELL + GAP) + CELL / 2, y: origin.y + Math.floor(index / this.rules.size) * (CELL + GAP) + CELL / 2 });
     const marks = this.add.graphics(); this.ui?.add(marks);
+    // Show the result at the affected tile even with motion reduced.
+    const labeled = new Set<number>();
+    const badge = (index: number, label: string, color: string) => {
+      if (labeled.has(index)) return;
+      labeled.add(index);
+      const { x, y } = position(index);
+      this.ui?.add(this.add.rectangle(x, y - 26, 92, 22, COLORS.deep, .96).setDepth(40));
+      this.ui?.add(this.add.text(x, y - 26, label, this.textStyle(8, color)).setOrigin(.5).setDepth(41));
+    };
+    for (const index of highlights.removed) badge(index, 'REMOVED', '#ff9999');
+    for (const index of highlights.blocked) badge(index, 'BLOCKED', '#ffe1a0');
+    frame.board.forEach((fish, index) => {
+      if (!fish) return;
+      if (frame.shocked.has(fish.id) && !beforeShock.has(fish.id)) badge(index, 'SHOCK', '#81e8ed');
+      else if (frame.label === 'Reefback King' && highlights.changed.includes(index)) badge(index, 'ARMOR', '#ffe1a0');
+      else if (scoringReefs(this.rules.size).has(index) && before[index]?.owner !== fish.owner) {
+        badge(index, fish.owner === 'player' ? 'YOUR REEF' : 'RIVAL REEF', fish.owner === 'player' ? '#89ccff' : '#ff9999');
+      }
+    });
     for (const index of frame.beamTiles??[]) {
       const p=position(index);marks.fillStyle(0xff7777,.65);marks.fillRect(p.x-6,p.y-CELL/2,12,CELL);
       marks.fillStyle(0xffe8d4);marks.fillRect(p.x-2,p.y-CELL/2,4,CELL);
@@ -895,8 +926,8 @@ export class FoundationScene extends Phaser.Scene {
       const delta=newScore[owner]-oldScore[owner];
       if(delta) this.ui?.add(this.add.text(origin.x+this.boardSpan()/2+offset,origin.y-28,(owner==='player'?'YOU ':'RIVAL ')+(delta>0?'+':'')+delta,this.textStyle(16,color)).setOrigin(.5));
     }
-    if (this.motionReduced) { await new Promise<void>(resolve=>this.time.delayedCall(180,resolve)); return; }
-    const duration = highlights.blocked.length || newScore.player !== oldScore.player || newScore.rival !== oldScore.rival ? 420 : 280;
+    if (display.reduced) { await new Promise<void>(resolve=>this.time.delayedCall(180,resolve)); return; }
+    const duration = signature || highlights.removed.length || highlights.blocked.length || newScore.player !== oldScore.player || newScore.rival !== oldScore.rival ? 420 : 280;
     const animations: Promise<void>[] = [];
     const animate = (drawing: Phaser.GameObjects.Container, values: object) => animations.push(new Promise(resolve => {
       this.tweens.add({ targets: drawing, ...values, duration, ease: "Sine.easeInOut", onUpdate: () => { drawing.x = Math.round(drawing.x); drawing.y = Math.round(drawing.y); }, onComplete: () => resolve() });
@@ -930,7 +961,10 @@ export class FoundationScene extends Phaser.Scene {
     const result = resolvePlacement(this.abilityState, index, card, this.rules.size, true,choice);
     for (const frame of result.frames) {
       if (!this.sys.isActive()) break;
-      await this.showCombatFrame(frame);
+      const label = frame.label === 'Full-card ability' && card.ability
+        ? card.name + ' · ' + ABILITIES[card.ability].name
+        : frame.label;
+      await this.showCombatFrame({...frame, label});
     }
     this.board = result.board; this.shocked = result.shocked; this.abilityMemory=result.memory;
     for (const id of result.killedIds) this.killedIds.add(id);

@@ -4,7 +4,7 @@ import {STARTERS} from '../src/game/data/starterFish.ts';
 import {resolvePlacement} from '../src/game/combat.ts';
 import {freshAbilityMemory,validAbilityMemory} from '../src/game/battleAbilityState.ts';
 import {freshColossal} from '../src/game/colossalState.ts';
-import {COLOSSALS,colossalSchool,companionCard} from '../src/game/run/colossals.ts';
+import {COLOSSALS,GUARDS,colossalSchool,companionCard} from '../src/game/run/colossals.ts';
 import {validBattleSave} from '../src/game/run/battleSave.ts';
 import {regionalRules} from '../src/game/battleRules.ts';
 import {REGIONS} from '../src/game/run/maps.ts';
@@ -100,4 +100,31 @@ test('Sonar removal respects Afterimage and does not retrigger after its respons
   const s=setup('midnight');s.board[1]=fish('phantom','player',[],'afterimage');s.memory.colossal.prey={id:'phantom',index:1};
   const r=resolvePlacement(s,24,fish('response'),5,true);assert.ok(r.killedIds.includes('phantom'));assert.ok(r.memory.decoys.some(t=>t.index===1));
   const again=resolvePlacement({...r,terrain:s.terrain},23,fish('next','rival'),5,true);assert.equal(again.killedIds.length,0);
+});
+
+test('Each new boss brings one themed guard, preserving roster exclusions, deck size and old saves', () => {
+  for (const [region, guard] of GUARDS.entries()) {
+    const pool = STARTERS.filter(f => REGIONS[region].pool.includes(f.texture));
+    const original = structuredClone(pool);
+    const disabled = pool.filter(f => f.texture !== guard.texture);
+    assert.deepEqual(colossalSchool(disabled,region,'off',true), colossalSchool(disabled,region,'off'));
+    for (let seed=0; seed<40; seed++) {
+      const school = colossalSchool(pool,region,String(seed),true);
+      assert.deepEqual(school, colossalSchool(pool,region,String(seed),true));
+      assert.equal(school.length,10);
+      assert.equal(new Set(school.map(f=>f.id)).size,10);
+      assert.ok(school.every(c=>school.filter(f=>f.texture===c.texture).length<=2));
+      const guards = school.filter(f=>f.name===guard.name);
+      assert.equal(guards.length,1);
+      assert.equal(guards[0].ability,guard.ability);
+      assert.deepEqual(guards[0].edges.map(e=>e.direction),guard.keep);
+    }
+    assert.deepEqual(pool, original);
+    const run=createRun('guard',2,undefined,true,true);
+    run.region=region;
+    run.pending=run.maps[region].nodes.at(-1).id;
+    assert.ok(rivalDeckFor(run).some(f=>f.name===guard.name));
+    delete run.guardVersion;
+    assert.ok(!rivalDeckFor(run).some(f=>f.name===guard.name));
+  }
 });

@@ -126,4 +126,4 @@ Generation tests exercise 600 region/style/seed combinations, all regional creat
 
 ## Game Guide and presentation
 
-The bottom main-menu Game Guide opens a separate nine-tab reference screen. Long battle, route, fishing, recovery, and charm instructions live there. Active encounter screens show short state and stakes; optional card inspection retains actual effects, and irreversible purchases/releases retain their consequences. Battle controls and combat history are collapsed by default. The guide is read-only and does not start a run or change saves.
+The bottom main-menu Game Guide opens a separate ten-tab reference screen. Long battle, route, fishing, recovery, and charm instructions live there. Active encounter screens show short state and stakes; optional card inspection retains actual effects, and irreversible purchases/releases retain their consequences. Battle controls and combat history open from the battle header. Chart previews and Tide Charms open dialogs. See [the screen and guard notes](PORTFOLIO_PASS.md). The guide is read-only and does not start a run or change saves.

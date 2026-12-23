@@ -1,26 +1,26 @@
 # King of the Reef
 
-A fish-based tactical card roguelike about building a school of fish and battling for control of valuable reefs.
+Push a crab onto a pearl reef. Pull a rival off another. Decide which injured creatures are worth carrying into deeper water.
+
+[Play in your browser](https://jacksonsimonson.github.io/king-of-the-reef/) · [Watch one tide](docs/media/shoreline.mp4) · [Game design](docs/GAME_DESIGN.md)
 
 [![CI](https://github.com/jacksonsimonson/king-of-the-reef/actions/workflows/ci.yml/badge.svg)](https://github.com/jacksonsimonson/king-of-the-reef/actions/workflows/ci.yml)
 
-Built as a learning and portfolio project, with a playable demo and reviewable development history. There is no planned commercial release.
+![A Shoreline battle with both hands, an active whirlpool pair and two occupied reefs](docs/media/shoreline.jpg)
 
-## Project status
+## Two ways to play
 
-King of the Reef is in early development. The current playable build uses a 5×5 board, three reef objectives, directional fish-card pushing, a computer opponent, scoring, and rematches.
+**Quick Match** lets you choose a rival, region, board size and match format. Start with Shoreline to learn how pushes, defenses and currents interact.
 
-## Vision
+**Voyage** carries a school through three branching maps. Fish for recruits, manage injuries, trade shells for charms and face a Colossal at the end of each sea. Both sides get a turn opening the battle across two tides. The board grows from 5×5 to 7×7 and plays per side grow from four to six per tide.
 
-The game combines:
+![Midnight Marauder before the Open Ocean boss fight](docs/media/midnight.jpg)
 
-- Positional card combat inspired by the push-and-control structure of Joustus
-- A branching roguelike map
-- A fishing minigame used to acquire fish cards
-- Shops, random events, hydration spaces, and Colossal encounters
-- A growing collection of fish with distinct tactical identities
+## Inside the project
 
-The goal is to take inspiration from positional card games without reproducing Joustus exactly. Fish species, reef control, currents, environmental tiles, weight, and roguelike progression will give the game its own identity.
+A solo learning project built with TypeScript, Phaser and Vite. The [combat resolver](src/game/combat.ts) produces board snapshots for both the animations and the combat log. [Voyage state](src/game/run/state.ts) keeps seeded routes and versioned school rules separate from rendering. Browser saves stay on the device and origin where you play.
+
+The [balance framework](docs/CREATURE_BALANCE.md) covers 167 creatures. [Boss comparisons and playtest notes](docs/PORTFOLIO_PASS.md) show how matched seeds help isolate a change. A desktop window is recommended for the native-size boards.
 
 ## Run locally
 
@@ -31,7 +31,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-The terminal will display the local URL. Stop the server with `Ctrl+C`.
+Open the URL in the terminal. Run `npm.cmd run verify` to check workflow configuration, tests, types and the production build.
 
 ## Documentation
 
@@ -45,26 +45,7 @@ The terminal will display the local URL. Stop the server with `Ctrl+C`.
 - [Pixel-art sprite guide](docs/PIXEL_ART_GUIDE.md)
 - [Changelog](CHANGELOG.md)
 
-## Technology
-
-- TypeScript
-- Vite
-- Phaser
-- GitHub Pages
-- GitHub Actions deployment
-- Pixel-art visual direction
-
 ## Hosting
 
 - The standalone playable build is deployed through [GitHub Pages](https://jacksonsimonson.github.io/king-of-the-reef/).
 - The long-term public home is the [Jackson Game Dev hub](https://jackson-game-dev.cheme911.chatgpt.site/), which is intended to host King of the Reef alongside future games.
-
-## Visual direction
-
-The intended presentation uses deep ocean blue, lighter aquatic green, shiny pink objective pearls, readable card silhouettes, and simple pixel art.
-
-## Development approach
-
-Features are implemented in small, playable batches. Speculative ideas remain in the idea backlog until they are accepted into the game design and scheduled on the roadmap.
-
-Start work on a `codex/` feature branch and validate with `npm run verify` (workflow configuration, tests, and type-check/build). Pull requests run the same checks. Merge only after explicit approval of that PR; see [the contributor workflow](CONTRIBUTING.md). Voyage in the main menu starts or resumes a three-region run; each region ends at a Colossal.
